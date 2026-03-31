@@ -12,7 +12,7 @@
 # ─────────────────────────────────────────────────────────
 
 # ── Stage 1: Build ──
-FROM node:20-bullseye AS builder
+FROM node:22-bullseye AS builder
 
 # Mediasoup native dependencies
 RUN apt-get update && apt-get install -y \
@@ -33,7 +33,7 @@ COPY src/ ./src/
 RUN npm run build
 
 # ── Stage 2: Production ──
-FROM node:20-bullseye-slim
+FROM node:22-bullseye-slim
 
 # Runtime dependencies for Mediasoup C++ worker
 RUN apt-get update && apt-get install -y \

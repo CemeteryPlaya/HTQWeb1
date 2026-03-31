@@ -797,7 +797,12 @@ async function main(): Promise<void> {
     });
   });
 
-  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  wss.on('connection', (ws: WebSocket & { isAlive?: boolean }, req: IncomingMessage) => {
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+
     const peerId = uuidv4();
     const peerConn: PeerConnection = {
       peerId,
@@ -832,6 +837,22 @@ async function main(): Promise<void> {
     ws.on('error', (err) => {
       console.error(`[Server] WebSocket error for ${peerId}:`, err);
     });
+  });
+
+  // Heartbeat to clear zombie sessions (dropped connections)
+  const heartbeatInterval = setInterval(() => {
+    wss.clients.forEach((ws: any) => {
+      if (ws.isAlive === false) {
+        console.log('[Server] Terminating unresponsive zombie session');
+        return ws.terminate();
+      }
+      ws.isAlive = false;
+      ws.ping();
+    });
+  }, 15000);
+
+  wss.on('close', () => {
+    clearInterval(heartbeatInterval);
   });
 
   // 4. Start listening

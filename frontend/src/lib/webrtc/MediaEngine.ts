@@ -1393,13 +1393,23 @@ export class MediaEngine {
 
     // Parse already-negotiated m-line sections from the current remote
     // description so we can reuse them verbatim for existing mids.
-    const negotiatedSections = MediaEngine.parseSdpSectionsByMid(
-      this.recvPc?.currentRemoteDescription?.sdp ?? ''
-    );
+    const currentSdp = this.recvPc?.currentRemoteDescription?.sdp ?? '';
+    const negotiatedSections = MediaEngine.parseSdpSectionsByMid(currentSdp);
+
+    let sessId = Date.now().toString();
+    let sessVersion = 2;
+
+    if (currentSdp) {
+      const oLineMatch = currentSdp.match(/^o=[^\s]+\s+(\d+)\s+(\d+)/m);
+      if (oLineMatch) {
+        sessId = oLineMatch[1];
+        sessVersion = parseInt(oLineMatch[2], 10) + 1;
+      }
+    }
 
     let sdp = '';
     sdp += 'v=0\r\n';
-    sdp += `o=mediasoup-server ${Date.now()} 2 IN IP4 127.0.0.1\r\n`;
+    sdp += `o=mediasoup-server ${sessId} ${sessVersion} IN IP4 127.0.0.1\r\n`;
     sdp += 's=-\r\n';
     sdp += 't=0 0\r\n';
     sdp += `a=group:BUNDLE ${allMids.join(' ')}\r\n`;
@@ -1546,6 +1556,7 @@ export class MediaEngine {
     let cur: string[] | null = null;
 
     for (const line of allLines) {
+      if (line.trim() === '') continue;
       if (line.startsWith('m=')) {
         if (cur) mediaSections.push(cur);
         cur = [line];
@@ -1650,11 +1661,13 @@ export class MediaEngine {
 
     const flush = () => {
       if (currentMid !== null && currentLines.length > 0) {
-        sections.set(currentMid, currentLines.join('\r\n') + '\r\n');
+        const validLines = currentLines.filter(line => line.trim().length > 0);
+        sections.set(currentMid, validLines.join('\r\n') + '\r\n');
       }
     };
 
     for (const line of lines) {
+      if (line.trim() === '') continue;
       if (line.startsWith('m=')) {
         flush();
         currentLines = [line];
